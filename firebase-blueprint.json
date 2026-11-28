@@ -1,0 +1,318 @@
+{
+  "entities": {
+    "ShopProfile": {
+      "title": "ShopProfile",
+      "description": "Shared shop business profile synchronized across staff devices",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "shopName": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "email": { "type": "string" },
+        "invoiceFooterNotes": { "type": "string" },
+        "dashboardResetAt": { "type": "integer" },
+        "resetStockInvestmentOffset": { "type": "integer" },
+        "resetPurchaseInvestmentOffset": { "type": "integer" },
+        "updatedByUid": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "shopName", "updatedByUid", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Live multi-device product inventory item",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "name": { "type": "string" },
+        "productType": { "type": "string" },
+        "section": { "type": "string" },
+        "category": { "type": "string" },
+        "subcategory": { "type": "string" },
+        "brand": { "type": "string" },
+        "model": { "type": "string" },
+        "ram": { "type": "string" },
+        "storage": { "type": "string" },
+        "color": { "type": "string" },
+        "buyPrice": { "type": "integer" },
+        "defaultSellPrice": { "type": "integer" },
+        "stockQuantity": { "type": "integer" },
+        "minStockThreshold": { "type": "integer" },
+        "barcode": { "type": "string" },
+        "productCode": { "type": "string" },
+        "powerBankCapacity": { "type": "string" },
+        "inputSpec": { "type": "string" },
+        "outputSpec": { "type": "string" },
+        "chargingWattage": { "type": "string" },
+        "batteryCode": { "type": "string" },
+        "warranty": { "type": "string" },
+        "supplierName": { "type": "string" },
+        "description": { "type": "string" },
+        "notes": { "type": "string" },
+        "totalPurchasedQty": { "type": "integer" },
+        "soldQuantity": { "type": "integer" },
+        "archived": { "type": "boolean" },
+        "deleted": { "type": "boolean" },
+        "updatedByUid": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "name", "buyPrice", "defaultSellPrice", "stockQuantity", "updatedByUid", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Dynamic product category and subcategories",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "name": { "type": "string" },
+        "sectionName": { "type": "string" },
+        "subcategories": { "type": "string" },
+        "deleted": { "type": "boolean" },
+        "updatedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "name", "updatedByUid", "updatedAt"]
+    },
+    "Section": {
+      "title": "Section",
+      "description": "Dynamic shop inventory section",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "name": { "type": "string" },
+        "orderIndex": { "type": "integer" },
+        "updatedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "name", "orderIndex", "updatedByUid", "updatedAt"]
+    },
+    "BatteryUnit": {
+      "title": "BatteryUnit",
+      "description": "Unique individual battery unit tracking by serial or code",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "batteryCode": { "type": "string" },
+        "batteryName": { "type": "string" },
+        "brand": { "type": "string" },
+        "model": { "type": "string" },
+        "batteryType": { "type": "string" },
+        "capacity": { "type": "string" },
+        "buyPrice": { "type": "integer" },
+        "sellingPrice": { "type": "integer" },
+        "status": { "type": "string", "enum": ["IN_STOCK", "SOLD", "RETURNED"] },
+        "purchaseDate": { "type": "integer" },
+        "warranty": { "type": "string" },
+        "supplierName": { "type": "string" },
+        "notes": { "type": "string" },
+        "soldInvoiceNumber": { "type": "string" },
+        "soldCustomerName": { "type": "string" },
+        "soldCustomerPhone": { "type": "string" },
+        "soldDate": { "type": "integer" },
+        "soldPrice": { "type": "integer" },
+        "soldBy": { "type": "string" },
+        "profit": { "type": "integer" },
+        "updatedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "batteryCode", "batteryName", "buyPrice", "sellingPrice", "status", "updatedByUid", "updatedAt"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Completed POS sale transaction record",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "saleDate": { "type": "integer" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "subtotal": { "type": "integer" },
+        "discount": { "type": "integer" },
+        "grandTotal": { "type": "integer" },
+        "paidAmount": { "type": "integer" },
+        "dueAmount": { "type": "integer" },
+        "changeAmount": { "type": "integer" },
+        "totalCost": { "type": "integer" },
+        "grossProfit": { "type": "integer" },
+        "paymentMethod": { "type": "string" },
+        "status": { "type": "string", "enum": ["PAID", "PARTIAL", "DUE", "RETURNED"] },
+        "itemsSummary": { "type": "string" },
+        "items": { "type": "array" },
+        "soldBy": { "type": "string" },
+        "soldByEmail": { "type": "string" },
+        "soldByUid": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "invoiceNumber", "grandTotal", "status", "soldByUid", "createdAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer profile and due balance",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "notes": { "type": "string" },
+        "currentDue": { "type": "integer" },
+        "totalPurchase": { "type": "integer" },
+        "totalPaid": { "type": "integer" },
+        "lastPurchaseDate": { "type": "integer" },
+        "updatedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "name", "updatedByUid", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Shop operating expense entry",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "localId": { "type": "integer" },
+        "category": { "type": "string" },
+        "amount": { "type": "integer" },
+        "date": { "type": "integer" },
+        "note": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "category", "amount", "date", "createdByUid", "updatedAt"]
+    },
+    "RepairJob": {
+      "title": "RepairJob",
+      "description": "Mobile repair job sheet and status tracking",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "jobId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "deviceName": { "type": "string" },
+        "imeiOrSerial": { "type": "string" },
+        "problemDescription": { "type": "string" },
+        "technicianName": { "type": "string" },
+        "estimatedCost": { "type": "integer" },
+        "finalCost": { "type": "integer" },
+        "advancePaid": { "type": "integer" },
+        "dueAmount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["RECEIVED", "CHECKING", "REPAIRING", "READY", "DELIVERED", "CANCELLED"] },
+        "receivedDate": { "type": "integer" },
+        "deliveryDate": { "type": "integer" },
+        "notes": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "jobId", "customerName", "deviceName", "problemDescription", "status", "updatedByUid", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Product distributor/supplier and due balance",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "name": { "type": "string" },
+        "company": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "notes": { "type": "string" },
+        "totalPurchased": { "type": "integer" },
+        "totalPaid": { "type": "integer" },
+        "currentDue": { "type": "integer" },
+        "updatedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "name", "updatedByUid", "updatedAt"]
+    },
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "Printing, photocopy, and custom service rates",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "unitPrice": { "type": "integer" },
+        "unitCost": { "type": "integer" },
+        "category": { "type": "string" },
+        "deleted": { "type": "boolean" },
+        "updatedByUid": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "name", "unitPrice", "updatedByUid", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and staff role (owner-isolated PII)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "staff"] },
+        "shopId": { "type": "string" },
+        "lastActive": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "shopId", "lastActive"]
+    }
+  },
+  "firestore": {
+    "/shop_profiles/{shopId}": {
+      "schema": { "$ref": "#/entities/ShopProfile" },
+      "description": "Shared shop business profile"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Live multi-device inventory products"
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Dynamic categories"
+    },
+    "/sections/{sectionId}": {
+      "schema": { "$ref": "#/entities/Section" },
+      "description": "Dynamic shop sections"
+    },
+    "/battery_units/{unitId}": {
+      "schema": { "$ref": "#/entities/BatteryUnit" },
+      "description": "Unique battery codes and units tracking"
+    },
+    "/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/Sale" },
+      "description": "Sales transaction records"
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer profiles and credit records"
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Shop operating expenses"
+    },
+    "/repairs/{repairId}": {
+      "schema": { "$ref": "#/entities/RepairJob" },
+      "description": "Phone repair job sheets"
+    },
+    "/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Suppliers and due balances"
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "Services and printing rates"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles"
+    }
+  }
+}

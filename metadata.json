@@ -1,0 +1,5 @@
+{
+  "name": "Mobile Shop",
+  "description": "Mobile Shop inventory management, POS, customers, battery tracking and ML Kit barcode scanner",
+  "requestFramePermissions": []
+}

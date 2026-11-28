@@ -1,0 +1,19 @@
+
+=== 1/5 Gradle wrapper 9.3.1 ===
+gradle-wrapper.jar already present
+gradlew already present
+gradlew.bat already present
+
+=== 2/5 Locating JDK ===
+skipping C:\Program Files\Java\jdk-27.0.1.0.3 (JDK 27, need 17-25)
+No supported JDK found; downloading Temurin JDK 21 (portable zip, no installer)...
+JDK archive: 195.9 MB
+JAVA_HOME=C:\Users\RBP COMPUTER\AppData\Local\Temp\temurin-jdk21-b\jdk-21.0.13.1+2
+
+=== 3/5 Locating Android SDK ===
+local.properties already present
+
+=== 4/5 Debug keystore ===
+debug.keystore already present
+
+=== 5/5 gradlew :app:assembleDebug ===

@@ -1,0 +1,7 @@
+﻿[2026-11-28T05:47:48] build-debug.ps1 started
+[2026-11-28T05:47:48] 1/5 Gradle wrapper 9.3.1
+[2026-11-28T05:47:49] 2/5 Locating JDK
+[2026-11-28T05:47:49] 3/5 Locating Android SDK
+[2026-11-28T05:47:49] 4/5 Debug keystore
+[2026-11-28T05:47:49] 5/5 gradlew :app:assembleDebug
+The system cannot execute the specified program.

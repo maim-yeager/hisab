@@ -1,0 +1,7 @@
+Gradle failed with exit code 1. Full output: build-log.txt
+At C:\Users\RBP COMPUTER\Downloads\remix-mobile-shop\build-debug.ps1:165 char:5
++     throw "Gradle failed with exit code $exit. Full output: build-log ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Gradle failed w...: build-log.txt:String) [], RuntimeException
+    + FullyQualifiedErrorId : Gradle failed with exit code 1. Full output: build-log.txt
+ 

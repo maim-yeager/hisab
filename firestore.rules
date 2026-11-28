@@ -1,0 +1,592 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isBootstrappedOwner() {
+      return isSignedIn() &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'rashedbp2024@gmail.com';
+    }
+
+    // 1. User Profiles (PII Isolated to Owner Only)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'shopId', 'lastActive']) &&
+             data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'shopId', 'lastActive']) &&
+             data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.displayName is string && data.displayName.size() <= 150 &&
+             data.email is string && data.email.size() <= 150 &&
+             data.role is string && data.role in ['admin', 'staff'] &&
+             data.shopId is string && data.shopId == 'default_shop' &&
+             isValidTimestamp(data.lastActive);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().uid == request.auth.uid &&
+                       (incoming().role == 'staff' || (incoming().role == 'admin' && isBootstrappedOwner()));
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().uid == existing().uid &&
+                       incoming().role == existing().role &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'lastActive']);
+
+      allow delete: if false;
+    }
+
+    // 2. Shared Shop Profile
+    function isValidShopProfile(data) {
+      return data.keys().hasAll(['shopId', 'shopName', 'phone', 'address', 'email', 'invoiceFooterNotes', 'updatedByUid', 'updatedBy', 'updatedAt']) &&
+             data.keys().hasOnly([
+               'shopId', 'shopName', 'phone', 'address', 'email', 'invoiceFooterNotes',
+               'dashboardResetAt', 'resetStockInvestmentOffset', 'resetPurchaseInvestmentOffset',
+               'updatedByUid', 'updatedBy', 'updatedAt'
+             ]) &&
+             data.shopId is string && data.shopId == 'default_shop' &&
+             data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 200 &&
+             data.phone is string && data.phone.size() <= 50 &&
+             data.address is string && data.address.size() <= 300 &&
+             data.email is string && data.email.size() <= 150 &&
+             data.invoiceFooterNotes is string && data.invoiceFooterNotes.size() <= 500 &&
+             (!('dashboardResetAt' in data) || (data.dashboardResetAt is int && data.dashboardResetAt >= 0)) &&
+             (!('resetStockInvestmentOffset' in data) || (data.resetStockInvestmentOffset is int && data.resetStockInvestmentOffset >= 0)) &&
+             (!('resetPurchaseInvestmentOffset' in data) || (data.resetPurchaseInvestmentOffset is int && data.resetPurchaseInvestmentOffset >= 0)) &&
+             data.updatedByUid is string && data.updatedByUid == request.auth.uid &&
+             data.updatedBy is string && data.updatedBy.size() <= 150 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /shop_profiles/{shopId} {
+      allow get: if isSignedIn() && isValidId(shopId) && shopId == 'default_shop';
+      allow list: if isSignedIn() && existing().shopId == 'default_shop';
+
+      allow create: if isSignedIn() &&
+                       isValidId(shopId) &&
+                       shopId == 'default_shop' &&
+                       isValidShopProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(shopId) &&
+                       isValidShopProfile(incoming()) &&
+                       existing().shopId == 'default_shop' &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'shopName', 'phone', 'address', 'email', 'invoiceFooterNotes',
+                         'dashboardResetAt', 'resetStockInvestmentOffset', 'resetPurchaseInvestmentOffset',
+                         'updatedByUid', 'updatedBy', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+
+    // 3. Products
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+               'shopId', 'localId', 'name', 'productType', 'section', 'category', 'subcategory',
+               'brand', 'model', 'ram', 'storage', 'color', 'buyPrice', 'defaultSellPrice',
+               'stockQuantity', 'minStockThreshold', 'barcode', 'productCode', 'powerBankCapacity',
+               'inputSpec', 'outputSpec', 'chargingWattage', 'batteryCode', 'warranty',
+               'supplierName', 'description', 'notes', 'totalPurchasedQty', 'soldQuantity',
+               'archived', 'deleted', 'updatedByUid', 'updatedBy', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'shopId', 'localId', 'name', 'productType', 'section', 'category', 'subcategory',
+               'brand', 'model', 'ram', 'storage', 'color', 'buyPrice', 'defaultSellPrice',
+               'stockQuantity', 'minStockThreshold', 'barcode', 'productCode', 'powerBankCapacity',
+               'inputSpec', 'outputSpec', 'chargingWattage', 'batteryCode', 'warranty',
+               'supplierName', 'description', 'notes', 'totalPurchasedQty', 'soldQuantity',
+               'archived', 'deleted', 'updatedByUid', 'updatedBy', 'updatedAt'
+             ]) &&
+             data.shopId is string && data.shopId == 'default_shop' &&
+             data.localId is int &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+             data.productType is string && data.productType.size() >= 1 && data.productType.size() <= 50 &&
+             data.section is string && data.section.size() <= 100 &&
+             data.category is string && data.category.size() <= 100 &&
+             data.subcategory is string && data.subcategory.size() <= 200 &&
+             data.brand is string && data.brand.size() <= 100 &&
+             data.model is string && data.model.size() <= 100 &&
+             data.ram is string && data.ram.size() <= 50 &&
+             data.storage is string && data.storage.size() <= 50 &&
+             data.color is string && data.color.size() <= 50 &&
+             data.buyPrice is int && data.buyPrice >= 0 &&
+             data.defaultSellPrice is int && data.defaultSellPrice >= 0 &&
+             data.stockQuantity is int &&
+             data.minStockThreshold is int && data.minStockThreshold >= 0 &&
+             data.barcode is string && data.barcode.size() <= 128 &&
+             data.productCode is string && data.productCode.size() <= 128 &&
+             data.powerBankCapacity is string && data.powerBankCapacity.size() <= 100 &&
+             data.inputSpec is string && data.inputSpec.size() <= 100 &&
+             data.outputSpec is string && data.outputSpec.size() <= 100 &&
+             data.chargingWattage is string && data.chargingWattage.size() <= 100 &&
+             data.batteryCode is string && data.batteryCode.size() <= 128 &&
+             data.warranty is string && data.warranty.size() <= 150 &&
+             data.supplierName is string && data.supplierName.size() <= 150 &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.notes is string && data.notes.size() <= 1000 &&
+             data.totalPurchasedQty is int && data.totalPurchasedQty >= 0 &&
+             data.soldQuantity is int && data.soldQuantity >= 0 &&
+             data.archived is bool &&
+             data.deleted is bool &&
+             data.updatedByUid is string && data.updatedByUid == request.auth.uid &&
+             data.updatedBy is string && data.updatedBy.size() <= 150 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /products/{productId} {
+      allow get: if isSignedIn() && isValidId(productId) && existing().shopId == 'default_shop';
+      allow list: if isSignedIn() && existing().shopId == 'default_shop';
+
+      allow create: if isSignedIn() && isValidId(productId) && isValidProduct(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(productId) &&
+                       isValidProduct(incoming()) &&
+                       existing().shopId == 'default_shop' &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'localId', 'name', 'productType', 'section', 'category', 'subcategory',
+                         'brand', 'model', 'ram', 'storage', 'color', 'buyPrice', 'defaultSellPrice',
+                         'stockQuantity', 'minStockThreshold', 'barcode', 'productCode', 'powerBankCapacity',
+                         'inputSpec', 'outputSpec', 'chargingWattage', 'batteryCode', 'warranty',
+                         'supplierName', 'description', 'notes', 'totalPurchasedQty', 'soldQuantity',
+                         'archived', 'deleted', 'updatedByUid', 'updatedBy', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(productId) && existing().shopId == 'default_shop';
+    }
+
+    // 4. Categories
+    function isValidCategory(data) {
+      return data.keys().hasAll(['shopId', 'name', 'sectionName', 'subcategories', 'deleted', 'updatedByUid', 'updatedAt']) &&
+             data.keys().hasOnly(['shopId', 'name', 'sectionName', 'subcategories', 'deleted', 'updatedByUid', 'updatedAt']) &&
+             data.shopId is string && data.shopId == 'default_shop' &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.sectionName is string && data.sectionName.size() <= 100 &&
+             data.subcategories is string && data.subcategories.size() <= 500 &&
+             data.deleted is bool &&
+             data.updatedByUid is string && data.updatedByUid == request.auth.uid &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isSignedIn() && isValidId(categoryId) && existing().shopId == 'default_shop';
+      allow list: if isSignedIn() && existing().shopId == 'default_shop';
+
+      allow create: if isSignedIn() && isValidId(categoryId) && isValidCategory(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(categoryId) &&
+                       isValidCategory(incoming()) &&
+                       existing().shopId == 'default_shop' &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'sectionName', 'subcategories', 'deleted', 'updatedByUid', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(categoryId) && existing().shopId == 'default_shop';
+    }
+
+    // 5. Sections
+    function isValidSection(data) {
+      return data.keys().hasAll(['shopId', 'name', 'orderIndex', 'updatedByUid', 'updatedAt']) &&
+             data.keys().hasOnly(['shopId', 'name', 'orderIndex', 'updatedByUid', 'updatedAt']) &&
+             data.shopId is string && data.shopId == 'default_shop' &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.orderIndex is int && data.orderIndex >= 0 &&
+             data.updatedByUid is string && data.updatedByUid == request.auth.uid &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /sections/{sectionId} {
+      allow get: if isSignedIn() && isValidId(sectionId) && existing().shopId == 'default_shop';
+      allow list: if isSignedIn() && existing().shopId == 'default_shop';
+
+      allow create: if isSignedIn() && isValidId(sectionId) && isValidSection(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(sectionId) &&
+                       isValidSection(incoming()) &&
+                       existing().shopId == 'default_shop' &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'orderIndex', 'updatedByUid', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(sectionId) && existing().shopId == 'default_shop';
+    }
+
+    // 6. Battery Units
+    function isValidBatteryUnit(data) {
+      return data.keys().hasAll([
+               'shopId', 'batteryCode', 'batteryName', 'brand', 'model', 'batteryType',
+               'capacity', 'buyPrice', 'sellingPrice', 'status', 'purchaseDate', 'warranty',
+               'supplierName', 'notes', 'soldInvoiceNumber', 'soldCustomerName',
+               'soldCustomerPhone', 'soldDate', 'soldPrice', 'soldBy', 'profit',
+               'updatedByUid', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'shopId', 'batteryCode', 'batteryName', 'brand', 'model', 'batteryType',
+               'capacity', 'buyPrice', 'sellingPrice', 'status', 'purchaseDate', 'warranty',
+               'supplierName', 'notes', 'soldInvoiceNumber', 'soldCustomerName',
+               'soldCustomerPhone', 'soldDate', 'soldPrice', 'soldBy', 'profit',
+               'updatedByUid', 'updatedAt'
+             ]) &&
+             data.shopId is string && data.shopId == 'default_shop' &&
+             data.batteryCode is string && data.batteryCode.size() >= 1 && data.batteryCode.size() <= 128 &&
+             data.batteryName is string && data.batteryName.size() >= 1 && data.batteryName.size() <= 200 &&
+             data.brand is string && data.brand.size() <= 100 &&
+             data.model is string && data.model.size() <= 100 &&
+             data.batteryType is string && data.batteryType.size() <= 100 &&
+             data.capacity is string && data.capacity.size() <= 100 &&
+             data.buyPrice is int && data.buyPrice >= 0 &&
+             data.sellingPrice is int && data.sellingPrice >= 0 &&
+             data.status is string && data.status in ['IN_STOCK', 'SOLD', 'RETURNED'] &&
+             data.purchaseDate is int && data.purchaseDate >= 0 &&
+             data.warranty is string && data.warranty.size() <= 150 &&
+             data.supplierName is string && data.supplierName.size() <= 150 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.soldInvoiceNumber is string && data.soldInvoiceNumber.size() <= 100 &&
+             data.soldCustomerName is string && data.soldCustomerName.size() <= 150 &&
+             data.soldCustomerPhone is string && data.soldCustomerPhone.size() <= 50 &&
+             data.soldDate is int && data.soldDate >= 0 &&
+             data.soldPrice is int && data.soldPrice >= 0 &&
+             data.soldBy is string && data.soldBy.size() <= 150 &&
+             data.profit is int &&
+             data.updatedByUid is string && data.updatedByUid == request.auth.uid &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /battery_units/{unitId} {
+      allow get: if isSignedIn() && isValidId(unitId) && existing().shopId == 'default_shop';
+      allow list: if isSignedIn() && existing().shopId == 'default_shop';
+
+      allow create: if isSignedIn() && isValidId(unitId) && isValidBatteryUnit(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(unitId) &&
+                       isValidBatteryUnit(incoming()) &&
+                       existing().shopId == 'default_shop' &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'batteryCode', 'batteryName', 'brand', 'model', 'batteryType',
+                         'capacity', 'buyPrice', 'sellingPrice', 'status', 'purchaseDate', 'warranty',
+                         'supplierName', 'notes', 'soldInvoiceNumber', 'soldCustomerName',
+                         'soldCustomerPhone', 'soldDate', 'soldPrice', 'soldBy', 'profit',
+                         'updatedByUid', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(unitId) && existing().shopId == 'default_shop';
+    }
+
+    // 7. Sales (Append-Only Immutable Invoices)
+    function isValidSale(data) {
+      return data.keys().hasAll([
+               'shopId', 'invoiceNumber', 'saleDate', 'customerId', 'customerName',
+               'customerPhone', 'subtotal', 'discount', 'grandTotal', 'paidAmount',
+               'dueAmount', 'changeAmount', 'totalCost', 'grossProfit', 'paymentMethod',
+               'status', 'itemsSummary', 'items', 'soldBy', 'soldByEmail', 'soldByUid',
+               'notes', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'shopId', 'invoiceNumber', 'saleDate', 'customerId', 'customerName',
+               'customerPhone', 'subtotal', 'discount', 'grandTotal', 'paidAmount',
+               'dueAmount', 'changeAmount', 'totalCost', 'grossProfit', 'paymentMethod',
+               'status', 'itemsSummary', 'items', 'soldBy', 'soldByEmail', 'soldByUid',
+               'notes', 'createdAt'
+             ]) &&
+             data.shopId is string && data.shopId == 'default_shop' &&
+             data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 100 &&
+             data.saleDate is int && data.saleDate >= 0 &&
+             data.customerId is string && data.customerId.size() <= 64 &&
+             data.customerName is string && data.customerName.size() <= 150 &&
+             data.customerPhone is string && data.customerPhone.size() <= 50 &&
+             data.subtotal is int && data.subtotal >= 0 &&
+             data.discount is int && data.discount >= 0 &&
+             data.grandTotal is int && data.grandTotal >= 0 &&
+             data.paidAmount is int && data.paidAmount >= 0 &&
+             data.dueAmount is int && data.dueAmount >= 0 &&
+             data.changeAmount is int && data.changeAmount >= 0 &&
+             data.totalCost is int && data.totalCost >= 0 &&
+             data.grossProfit is int &&
+             data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 30 &&
+             data.status is string && data.status in ['PAID', 'PARTIAL', 'DUE', 'RETURNED'] &&
+             data.itemsSummary is string && data.itemsSummary.size() <= 2000 &&
+             data.items is list && data.items.size() <= 50 && (data.items.size() == 0 || data.items[0] is map) &&
+             data.soldBy is string && data.soldBy.size() <= 150 &&
+             data.soldByEmail is string && data.soldByEmail.size() <= 150 &&
+             data.soldByUid is string && data.soldByUid == request.auth.uid &&
+             data.notes is string && data.notes.size() <= 1000 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    match /sales/{saleId} {
+      allow get: if isSignedIn() && isValidId(saleId) && existing().shopId == 'default_shop';
+      allow list: if isSignedIn() && existing().shopId == 'default_shop';
+
+      allow create: if isSignedIn() && isValidId(saleId) && isValidSale(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(saleId) && existing().shopId == 'default_shop';
+    }
+
+    // 8. Customers
+    function isValidCustomer(data) {
+      return data.keys().hasAll([
+               'shopId', 'name', 'phone', 'address', 'notes',
+               'currentDue', 'totalPurchase', 'totalPaid', 'lastPurchaseDate',
+               'updatedByUid', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'shopId', 'name', 'phone', 'address', 'notes',
+               'currentDue', 'totalPurchase', 'totalPaid', 'lastPurchaseDate',
+               'updatedByUid', 'updatedAt'
+             ]) &&
+             data.shopId is string && data.shopId == 'default_shop' &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+             data.phone is string && data.phone.size() <= 50 &&
+             data.address is string && data.address.size() <= 300 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.currentDue is int &&
+             data.totalPurchase is int && data.totalPurchase >= 0 &&
+             data.totalPaid is int && data.totalPaid >= 0 &&
+             data.lastPurchaseDate is int && data.lastPurchaseDate >= 0 &&
+             data.updatedByUid is string && data.updatedByUid == request.auth.uid &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /customers/{customerId} {
+      allow get: if isSignedIn() && isValidId(customerId) && existing().shopId == 'default_shop';
+      allow list: if isSignedIn() && existing().shopId == 'default_shop';
+
+      allow create: if isSignedIn() && isValidId(customerId) && isValidCustomer(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(customerId) &&
+                       isValidCustomer(incoming()) &&
+                       existing().shopId == 'default_shop' &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'phone', 'address', 'notes', 'currentDue',
+                         'totalPurchase', 'totalPaid', 'lastPurchaseDate',
+                         'updatedByUid', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(customerId) && existing().shopId == 'default_shop';
+    }
+
+    // 9. Expenses
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+               'shopId', 'localId', 'category', 'amount', 'date',
+               'note', 'createdBy', 'createdByUid', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'shopId', 'localId', 'category', 'amount', 'date',
+               'note', 'createdBy', 'createdByUid', 'updatedAt'
+             ]) &&
+             data.shopId is string && data.shopId == 'default_shop' &&
+             data.localId is int &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 100 &&
+             data.amount is int && data.amount >= 0 &&
+             data.date is int && data.date >= 0 &&
+             data.note is string && data.note.size() <= 500 &&
+             data.createdBy is string && data.createdBy.size() <= 150 &&
+             data.createdByUid is string && data.createdByUid == request.auth.uid &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /expenses/{expenseId} {
+      allow get: if isSignedIn() && isValidId(expenseId) && existing().shopId == 'default_shop';
+      allow list: if isSignedIn() && existing().shopId == 'default_shop';
+
+      allow create: if isSignedIn() && isValidId(expenseId) && isValidExpense(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(expenseId) &&
+                       isValidExpense(incoming()) &&
+                       existing().shopId == 'default_shop' &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'localId', 'category', 'amount', 'date', 'note',
+                         'createdBy', 'createdByUid', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(expenseId) && existing().shopId == 'default_shop';
+    }
+
+    // 10. Repairs (Terminal State Locked once DELIVERED or CANCELLED)
+    function isValidRepair(data) {
+      return data.keys().hasAll([
+               'shopId', 'jobId', 'customerName', 'customerPhone', 'deviceName',
+               'imeiOrSerial', 'problemDescription', 'technicianName', 'estimatedCost',
+               'finalCost', 'advancePaid', 'dueAmount', 'status', 'receivedDate',
+               'deliveryDate', 'notes', 'updatedByUid', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'shopId', 'jobId', 'customerName', 'customerPhone', 'deviceName',
+               'imeiOrSerial', 'problemDescription', 'technicianName', 'estimatedCost',
+               'finalCost', 'advancePaid', 'dueAmount', 'status', 'receivedDate',
+               'deliveryDate', 'notes', 'updatedByUid', 'updatedAt'
+             ]) &&
+             data.shopId is string && data.shopId == 'default_shop' &&
+             data.jobId is string && data.jobId.size() >= 1 && data.jobId.size() <= 64 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 150 &&
+             data.customerPhone is string && data.customerPhone.size() <= 50 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 150 &&
+             data.imeiOrSerial is string && data.imeiOrSerial.size() <= 100 &&
+             data.problemDescription is string && data.problemDescription.size() >= 1 && data.problemDescription.size() <= 1000 &&
+             data.technicianName is string && data.technicianName.size() <= 150 &&
+             data.estimatedCost is int && data.estimatedCost >= 0 &&
+             data.finalCost is int && data.finalCost >= 0 &&
+             data.advancePaid is int && data.advancePaid >= 0 &&
+             data.dueAmount is int && data.dueAmount >= 0 &&
+             data.status is string && data.status in ['RECEIVED', 'CHECKING', 'REPAIRING', 'READY', 'DELIVERED', 'CANCELLED'] &&
+             data.receivedDate is int && data.receivedDate >= 0 &&
+             data.deliveryDate is int && data.deliveryDate >= 0 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.updatedByUid is string && data.updatedByUid == request.auth.uid &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /repairs/{repairId} {
+      allow get: if isSignedIn() && isValidId(repairId) && existing().shopId == 'default_shop';
+      allow list: if isSignedIn() && existing().shopId == 'default_shop';
+
+      allow create: if isSignedIn() && isValidId(repairId) && isValidRepair(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(repairId) &&
+                       isValidRepair(incoming()) &&
+                       existing().shopId == 'default_shop' &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().jobId == existing().jobId &&
+                       !(existing().status in ['DELIVERED', 'CANCELLED']) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'customerName', 'customerPhone', 'deviceName', 'imeiOrSerial',
+                         'problemDescription', 'technicianName', 'estimatedCost',
+                         'finalCost', 'advancePaid', 'dueAmount', 'status',
+                         'receivedDate', 'deliveryDate', 'notes', 'updatedByUid', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(repairId) && existing().shopId == 'default_shop';
+    }
+
+    // 11. Suppliers
+    function isValidSupplier(data) {
+      return data.keys().hasAll([
+               'shopId', 'name', 'company', 'phone', 'address', 'notes',
+               'totalPurchased', 'totalPaid', 'currentDue', 'updatedByUid', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'shopId', 'name', 'company', 'phone', 'address', 'notes',
+               'totalPurchased', 'totalPaid', 'currentDue', 'updatedByUid', 'updatedAt'
+             ]) &&
+             data.shopId is string && data.shopId == 'default_shop' &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+             data.company is string && data.company.size() <= 150 &&
+             data.phone is string && data.phone.size() <= 50 &&
+             data.address is string && data.address.size() <= 300 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.totalPurchased is int && data.totalPurchased >= 0 &&
+             data.totalPaid is int && data.totalPaid >= 0 &&
+             data.currentDue is int &&
+             data.updatedByUid is string && data.updatedByUid == request.auth.uid &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /suppliers/{supplierId} {
+      allow get: if isSignedIn() && isValidId(supplierId) && existing().shopId == 'default_shop';
+      allow list: if isSignedIn() && existing().shopId == 'default_shop';
+
+      allow create: if isSignedIn() && isValidId(supplierId) && isValidSupplier(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(supplierId) &&
+                       isValidSupplier(incoming()) &&
+                       existing().shopId == 'default_shop' &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'company', 'phone', 'address', 'notes',
+                         'totalPurchased', 'totalPaid', 'currentDue',
+                         'updatedByUid', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(supplierId) && existing().shopId == 'default_shop';
+    }
+
+    // 12. Services
+    function isValidServiceItem(data) {
+      return data.keys().hasAll([
+               'shopId', 'name', 'description', 'unitPrice', 'unitCost',
+               'category', 'deleted', 'updatedByUid', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'shopId', 'name', 'description', 'unitPrice', 'unitCost',
+               'category', 'deleted', 'updatedByUid', 'updatedAt'
+             ]) &&
+             data.shopId is string && data.shopId == 'default_shop' &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.unitPrice is int && data.unitPrice >= 0 &&
+             data.unitCost is int && data.unitCost >= 0 &&
+             data.category is string && data.category.size() <= 100 &&
+             data.deleted is bool &&
+             data.updatedByUid is string && data.updatedByUid == request.auth.uid &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /services/{serviceId} {
+      allow get: if isSignedIn() && isValidId(serviceId) && existing().shopId == 'default_shop';
+      allow list: if isSignedIn() && existing().shopId == 'default_shop';
+
+      allow create: if isSignedIn() && isValidId(serviceId) && isValidServiceItem(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(serviceId) &&
+                       isValidServiceItem(incoming()) &&
+                       existing().shopId == 'default_shop' &&
+                       incoming().shopId == existing().shopId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'description', 'unitPrice', 'unitCost',
+                         'category', 'deleted', 'updatedByUid', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(serviceId) && existing().shopId == 'default_shop';
+    }
+  }
+}
