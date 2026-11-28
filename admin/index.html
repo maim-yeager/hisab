@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Shop Admin Panel</title>
+  <link rel="stylesheet" href="./assets/styles.css" />
+</head>
+<body>
+  <!-- Boot: SDK loading / auth state resolving -->
+  <div id="boot" class="boot">
+    <div class="spinner" aria-hidden="true"></div>
+    <p class="muted">Connecting to Firebase&hellip;</p>
+  </div>
+
+  <!-- Sign-in gate -->
+  <section id="gate" class="gate" hidden>
+    <form id="gate-form" class="gate-card" novalidate>
+      <div class="gate-brand">
+        <span class="brand-mark" aria-hidden="true">MS</span>
+        <div>
+          <h1>Shop Admin Panel</h1>
+          <p class="muted">View your shop from any browser.</p>
+        </div>
+      </div>
+
+      <label class="field">
+        <span>Email</span>
+        <input id="gate-email" type="email" autocomplete="username" inputmode="email"
+               placeholder="owner@example.com" required />
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input id="gate-password" type="password" autocomplete="current-password"
+               placeholder="Your password" required />
+      </label>
+
+      <p id="gate-error" class="form-error" role="alert" hidden></p>
+
+      <button id="gate-submit" class="btn btn-primary btn-block" type="submit">Sign in</button>
+      <p class="gate-foot">
+        Only accounts holding the <code>admin</code> role can open this panel.
+      </p>
+    </form>
+  </section>
+
+  <!-- Signed-in shell -->
+  <div id="shell" class="shell" hidden>
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <span class="brand-mark" aria-hidden="true">MS</span>
+        <div class="sidebar-titles">
+          <strong id="shop-name">Mobile Shop</strong>
+          <span>Admin Panel</span>
+        </div>
+      </div>
+
+      <nav id="nav" class="nav" aria-label="Sections"></nav>
+
+      <div class="sidebar-foot">
+        <div class="who">
+          <span id="who-email"></span>
+          <span id="who-role" class="who-role"></span>
+        </div>
+        <button id="logout" class="btn btn-ghost btn-block" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12H4"/><path d="M8 8l-4 4 4 4"/><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg>
+          Sign out
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-titles">
+          <h2 id="view-title">Overview</h2>
+          <p id="view-sub" class="muted"></p>
+        </div>
+        <div class="topbar-actions">
+          <span id="sync-note" class="pill"></span>
+          <button id="search-open" class="btn btn-soft" type="button" data-open-palette aria-label="Search everything">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+            Search <kbd class="kbd-hint">Ctrl K</kbd>
+          </button>
+          <button id="theme" class="icon-btn" type="button" aria-label="Toggle theme"></button>
+          <button id="refresh" class="btn btn-soft" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg>
+            Refresh
+          </button>
+        </div>
+      </header>
+
+      <div id="view" class="view" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <!-- Detail drawer -->
+  <div id="drawer" class="drawer" hidden>
+    <div class="drawer-backdrop" data-close-drawer></div>
+    <aside class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <header class="drawer-head">
+        <h3 id="drawer-title"></h3>
+        <button class="icon-btn" type="button" data-close-drawer aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <div id="drawer-body" class="drawer-body"></div>
+    </aside>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <!-- Command palette (Ctrl/⌘ + K) -->
+  <div id="palette" class="palette" hidden>
+    <div class="palette-backdrop" data-close-palette></div>
+    <div class="palette-panel" role="dialog" aria-modal="true" aria-label="Search the shop">
+      <div class="palette-field">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+        <input id="palette-field" type="search" autocomplete="off"
+               placeholder="Search invoices, products, customers, repairs…" aria-label="Search" />
+        <kbd>Esc</kbd>
+      </div>
+      <div id="palette-results" class="palette-results"></div>
+      <footer class="palette-foot">Use ↑ ↓ to move, Enter to open, Esc to close</footer>
+    </div>
+  </div>
+
+  <!-- Print-only sheet, filled by ui.js printSheet() -->
+  <div id="print-area" aria-hidden="true"></div>
+
+  <noscript>
+    <p class="gate-foot">This panel needs JavaScript enabled.</p>
+  </noscript>
+
+  <script type="module" src="./assets/app.js"></script>
+</body>
+</html>

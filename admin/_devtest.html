@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin panel — render harness (temporary)</title>
+  <link rel="stylesheet" href="./assets/styles.css" />
+  <style>
+    .harness { padding: 16px; display: grid; gap: 18px; }
+    .harness h1 { font-size: 18px; }
+    pre { background: var(--surface-2); padding: 12px; border-radius: 10px; overflow: auto; font-size: 12px; }
+    .stage { border: 1px dashed var(--outline-strong); border-radius: 12px; padding: 12px; }
+    .stage-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+  <!-- Offline harness: seeds the in-memory cache with fixtures, then renders every
+       view so a headless browser can prove the modules execute. Safe to delete. -->
+  <div class="harness">
+    <h1>Render harness</h1>
+    <p class="muted">Fixtures only — no Firebase, no writes.</p>
+    <pre id="report">running…</pre>
+    <div id="stages"></div>
+  </div>
+
+  <script type="module">
+    import { seedCache } from "./assets/data.js";
+    import { overviewView } from "./assets/views/overview.js";
+    import { analyticsView } from "./assets/views/analytics.js";
+    import { salesView } from "./assets/views/sales.js";
+    import { duesView } from "./assets/views/dues.js";
+    import { reportsView } from "./assets/views/reports.js";
+    import { inventoryView } from "./assets/views/inventory.js";
+    import { productsView } from "./assets/views/products.js";
+    import { customersView } from "./assets/views/customers.js";
+    import { suppliersView } from "./assets/views/suppliers.js";
+    import { expensesView } from "./assets/views/expenses.js";
+    import { repairsView } from "./assets/views/repairs.js";
+    import { accountView } from "./assets/views/account.js";
+
+    const DAY = 86400000;
+    const now = Date.now();
+    const at = (daysAgo) => now - daysAgo * DAY;
+
+    const today = new Date();
+    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1).getTime();
+
+    const products = [
+      { id: "p1", name: "Samsung Galaxy A15", brand: "Samsung", model: "A15", category: "Mobile", section: "Phones", buyPrice: 1650000, defaultSellPrice: 1899000, stockQuantity: 6, minStockThreshold: 2, soldQuantity: 12, barcode: "8801234567890" },
+      { id: "p2", name: "Redmi Note 13", brand: "Xiaomi", model: "Note 13", category: "Mobile", section: "Phones", buyPrice: 1800000, defaultSellPrice: 2099000, stockQuantity: 3, minStockThreshold: 3, soldQuantity: 9 },
+      { id: "p3", name: "Anker 20W Charger", brand: "Anker", model: "A2633", category: "Charger", section: "Accessories", buyPrice: 90000, defaultSellPrice: 149000, stockQuantity: 0, minStockThreshold: 5, soldQuantity: 21 },
+      { id: "p4", name: "Type-C Cable 1m", brand: "Baseus", model: "CATKLF", category: "Cable", section: "Accessories", buyPrice: 15000, defaultSellPrice: 35000, stockQuantity: 18, minStockThreshold: 10, soldQuantity: 40 },
+      { id: "p5", name: "Tempered Glass", brand: "Generic", model: "9H", category: "Glass", section: "Accessories", buyPrice: 3000, defaultSellPrice: 10000, stockQuantity: 42, minStockThreshold: 20, soldQuantity: 5 },
+      { id: "p6", name: "Nothing Phone (2a)", brand: "Nothing", model: "2a", category: "Mobile", section: "Phones", buyPrice: 3800000, defaultSellPrice: 4299000, stockQuantity: 1, minStockThreshold: 2, soldQuantity: 0 },
+      { id: "p7", name: "Earbuds TWS", brand: "Oraimo", model: "FreePods", category: "Audio", section: "Accessories", buyPrice: 95000, defaultSellPrice: 165000, stockQuantity: 7, minStockThreshold: 4, soldQuantity: 3 },
+      { id: "p8", name: "Power Bank 10000mAh", brand: "Xiaomi", model: "PB100", category: "Power Bank", section: "Accessories", buyPrice: 120000, defaultSellPrice: 179000, stockQuantity: 4, minStockThreshold: 3, soldQuantity: 0, archived: false }
+    ];
+
+    const item = (name, qty, cost, sell, type = "PRODUCT") => ({
+      itemName: name,
+      itemType: type,
+      quantity: qty,
+      historicalCostPrice: cost,
+      actualSellingPrice: sell,
+      defaultSellPrice: sell,
+      discount: 0,
+      totalCost: cost * qty,
+      totalPrice: sell * qty,
+      profit: (sell - cost) * qty,
+      imeiNumber: type === "PRODUCT" && sell > 1000000 ? "356938035643809" : "",
+      batteryCode: ""
+    });
+
+    const sale = (index, daysAgo, patch) => {
+      const items = patch.items || [item("Samsung Galaxy A15", 1, 1650000, 1899000)];
+      const subtotal = items.reduce((total, row) => total + row.totalPrice, 0);
+      const cost = items.reduce((total, row) => total + row.totalCost, 0);
+      return {
+        id: `s${index}`,
+        invoiceNumber: `INV-${1000 + index}`,
+        saleDate: at(daysAgo),
+        customerName: "Walk-in",
+        customerPhone: "",
+        subtotal,
+        discount: 0,
+        grandTotal: subtotal,
+        paidAmount: subtotal,
+        dueAmount: 0,
+        changeAmount: 0,
+        totalCost: cost,
+        grossProfit: subtotal - cost,
+        paymentMethod: "CASH",
+        status: "PAID",
+        itemsSummary: `${items.length} item(s)`,
+        items,
+        soldBy: "Rashed",
+        soldByEmail: "rashedbp2024@gmail.com",
+        soldByUid: "uid-1",
+        ...patch
+      };
+    };
+
+    const sales = [
+      sale(1, 0, { customerName: "Kamal Hossain", customerPhone: "01711000001", paymentMethod: "BKASH" }),
+      sale(2, 1, { items: [item("Redmi Note 13", 1, 1800000, 2099000), item("Tempered Glass", 1, 3000, 10000)] }),
+      sale(3, 3, {
+        customerName: "Nasrin Akter",
+        customerPhone: "01822000002",
+        paymentMethod: "NAGAD",
+        status: "PARTIAL",
+        paidAmount: 500000,
+        dueAmount: 500000
+      }),
+      sale(4, 9, {
+        customerName: "Jahid Hasan",
+        customerPhone: "01933000003",
+        status: "DUE",
+        paidAmount: 0,
+        dueAmount: 2099000,
+        items: [item("Redmi Note 13", 1, 1800000, 2099000)]
+      }),
+      sale(5, 21, { items: [item("Anker 20W Charger", 2, 90000, 149000), item("Type-C Cable 1m", 3, 15000, 35000)], paymentMethod: "CARD" }),
+      sale(6, 48, {
+        customerName: "Kamal Hossain",
+        customerPhone: "01711000001",
+        status: "DUE",
+        paidAmount: 0,
+        dueAmount: 350000,
+        items: [item("Earbuds TWS", 2, 95000, 165000)]
+      }),
+      sale(7, 95, {
+        customerName: "Ferdous Mia",
+        status: "DUE",
+        paidAmount: 0,
+        dueAmount: 149000,
+        items: [item("Anker 20W Charger", 1, 90000, 149000)]
+      }),
+      sale(8, 130, { items: [item("Type-C Cable 1m", 5, 15000, 35000)], soldBy: "Sabbir", soldByEmail: "sabbir@example.com" }),
+      sale(9, 5, { items: [item("Screen replacement", 1, 150000, 350000, "SERVICE")], customerName: "Rina Begum", paymentMethod: "CASH" })
+    ];
+
+    const customers = [
+      { id: "c1", name: "Kamal Hossain", phone: "01711000001", currentDue: 350000, totalPurchase: 2249000, totalPaid: 1899000, lastPurchaseDate: at(0) },
+      { id: "c2", name: "Nasrin Akter", phone: "01822000002", currentDue: 500000, totalPurchase: 2099000, totalPaid: 1599000, lastPurchaseDate: at(3) },
+      { id: "c3", name: "Jahid Hasan", phone: "01933000003", currentDue: 2099000, totalPurchase: 2099000, totalPaid: 0, lastPurchaseDate: at(9) },
+      { id: "c4", name: "Sultana Razia", phone: "01644000004", currentDue: 0, totalPurchase: 350000, totalPaid: 350000, lastPurchaseDate: at(60) }
+    ];
+
+    const suppliers = [
+      { id: "sup1", name: "Smart Distribution", company: "Smart Dist. Ltd", phone: "01700000000", currentDue: 1200000, totalPurchased: 8000000, totalPaid: 6800000 },
+      { id: "sup2", name: "Accessory Hub", company: "Accessory Hub BD", phone: "01800000000", currentDue: 0, totalPurchased: 500000, totalPaid: 500000 }
+    ];
+
+    const expenses = [
+      { id: "e1", category: "RENT", amount: 1500000, date: monthStart, note: "Shop rent" },
+      { id: "e2", category: "UTILITY", amount: 320000, date: at(4), note: "Electricity" },
+      { id: "e3", category: "SALARY", amount: 2400000, date: at(2), note: "Staff salary" },
+      { id: "e4", category: "TRANSPORT", amount: 85000, date: at(11), note: "Delivery" },
+      { id: "e5", category: "OTHER", amount: 45000, date: at(40), note: "Misc" }
+    ];
+
+    const repairs = [
+      { id: "r1", jobId: "JOB-501", customerName: "Rina Begum", customerPhone: "01555000005", deviceName: "iPhone 11", imeiOrSerial: "353918000000001", problemDescription: "Screen broken", technicianName: "Sabbir", estimatedCost: 800000, finalCost: 750000, advancePaid: 300000, dueAmount: 450000, status: "REPAIRING", receivedDate: at(6), deliveryDate: 0 },
+      { id: "r2", jobId: "JOB-502", customerName: "Habib Khan", customerPhone: "01555000006", deviceName: "Samsung A32", imeiOrSerial: "353918000000002", problemDescription: "Charging port", technicianName: "Rashed", estimatedCost: 250000, finalCost: 0, advancePaid: 0, dueAmount: 0, status: "READY", receivedDate: at(2), deliveryDate: 0 },
+      { id: "r3", jobId: "JOB-503", customerName: "Mizanur Rahman", customerPhone: "01555000007", deviceName: "Redmi 9", imeiOrSerial: "353918000000003", problemDescription: "Battery", technicianName: "Sabbir", estimatedCost: 180000, finalCost: 180000, advancePaid: 180000, dueAmount: 0, status: "DELIVERED", receivedDate: at(14), deliveryDate: at(11) }
+    ];
+
+    seedCache({
+      products,
+      sales,
+      customers,
+      suppliers,
+      expenses,
+      repairs,
+      services: [{ id: "sv1", name: "Screen replacement", unitPrice: 350000, unitCost: 150000, category: "Repair" }],
+      categories: [{ id: "cat1", name: "Mobile", sectionName: "Phones" }],
+      sections: [{ id: "sec1", name: "Phones", orderIndex: 0 }],
+      battery_units: [
+        { id: "b1", batteryCode: "BAT-001", batteryName: "iPhone 11 Battery", brand: "Apple", model: "11", capacity: "3110mAh", buyPrice: 250000, sellingPrice: 450000, status: "IN_STOCK" },
+        { id: "b2", batteryCode: "BAT-002", batteryName: "Redmi Note 13 Battery", brand: "Xiaomi", model: "Note 13", capacity: "5000mAh", buyPrice: 150000, sellingPrice: 280000, status: "SOLD", soldInvoiceNumber: "INV-1002", soldDate: at(1), soldPrice: 280000 }
+      ]
+    });
+
+    const VIEWS = [
+      overviewView, analyticsView, salesView, duesView, reportsView, inventoryView,
+      productsView, customersView, suppliersView, expensesView, repairsView, accountView
+    ];
+
+    const ctx = {
+      user: { email: "rashedbp2024@gmail.com", uid: "uid-1" },
+      profile: { role: "admin", email: "rashedbp2024@gmail.com" },
+      shop: { shopName: "Demo Mobile Shop", phone: "01700000000", address: "Dhaka" }
+    };
+
+    const results = [];
+    const stages = document.getElementById("stages");
+
+    VIEWS.forEach((view) => {
+      const stage = document.createElement("section");
+      stage.className = "stage";
+      const label = document.createElement("div");
+      label.className = "stage-label";
+      label.textContent = view.id;
+      const host = document.createElement("div");
+      stage.append(label, host);
+      stages.appendChild(stage);
+      try {
+        view.render(host, ctx);
+        const rows = host.querySelectorAll("tr").length;
+        const empty = host.querySelectorAll(".empty").length;
+        results.push({ view: view.id, ok: true, chars: host.innerHTML.length, rows, emptyStates: empty });
+      } catch (error) {
+        results.push({ view: view.id, ok: false, error: String((error && error.message) || error) });
+      }
+    });
+
+    const failed = results.filter((row) => !row.ok);
+    const summary = `views=${results.length} failed=${failed.length}`;
+    document.getElementById("report").textContent = summary + "\n" + JSON.stringify(results, null, 2);
+    window.__devReport = { summary, results };
+    document.title = failed.length ? "HARNESS FAILED" : "HARNESS PASS";
+  </script>
+</body>
+</html>
